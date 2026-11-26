@@ -32,6 +32,8 @@ import { editFor, keyTask, keyTaskId, type KeyBroker } from './settings/provider
 import { RealtimeDevicePicker } from '@/realtime/DevicePicker';
 import { McpDefaultsSettings } from './McpDefaultsSettings';
 import { AgentMcpGrants } from './AgentMcpGrants';
+import { isThemeRenderable } from '@/scene/office/themeLoader';
+import { THEMES, type ThemeId } from '@/scene/office/themeRegistry';
 
 export interface SettingsModalProps {
   config: HarnessConfig;
@@ -96,6 +98,9 @@ export function SettingsModal({ config, onClose, initialSection }: SettingsModal
   } = settingsKit;
   const { t, i18n } = useTranslation();
   const godName = useStore((s) => s.agents.find((a) => a.isGod)?.name) ?? 'the orchestrator';
+  const officeTheme = useStore((s) => s.officeTheme);
+  const setOfficeTheme = useStore((s) => s.setOfficeTheme);
+  const [themeChoice, setThemeChoice] = useState<ThemeId>(officeTheme);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [activeSection, setActiveSection] = useState<Section>(initialSection && NAV_SECTIONS.includes(initialSection) ? initialSection : 'General');
@@ -153,7 +158,7 @@ export function SettingsModal({ config, onClose, initialSection }: SettingsModal
   const [saveBad, setSaveBad] = useState(false);
   /** True once a control that USED to persist on click has been changed. Only
    *  those need the close guard: the text fields always needed a Save. */
-  const stagedDirty = Object.keys(pending).length > 0 || autoCompactPending !== null;
+  const stagedDirty = Object.keys(pending).length > 0 || autoCompactPending !== null || themeChoice !== officeTheme;
   const stage = (patch: Partial<HarnessConfig>): void =>
     setPending((prev) => ({ ...prev, ...patch }));
 
@@ -332,6 +337,7 @@ export function SettingsModal({ config, onClose, initialSection }: SettingsModal
       setAutoCompactPending(null);
       formBase.current = formPatchKey;
       if (!result.ok) { setSaveBad(true); setSaveNote(t('settings.frame.partlySaved', { error: result.errors[0].message })); return; }
+      if (themeChoice !== officeTheme) setOfficeTheme(themeChoice);
       setSaveNote(t('settings.saved'));
       setTimeout(() => setSaveNote(''), 1800);
     } catch (e) {
@@ -616,6 +622,18 @@ export function SettingsModal({ config, onClose, initialSection }: SettingsModal
                           answer, and the toolbar chip says nothing at all when
                           the answer is yes. */}
                       <UpdatesSection />
+
+                      <div>
+                        <div style={sectionHead}>Office theme</div>
+                        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 13 }}>
+                          <span>Appearance for this project</span>
+                          <select aria-label="Office theme" value={themeChoice}
+                            onChange={(e) => setThemeChoice(e.target.value as ThemeId)}>
+                            {(Object.keys(THEMES) as ThemeId[]).filter((id) => isThemeRenderable(THEMES[id])).map((id) =>
+                              <option key={id} value={id}>{id === 'office' ? 'Office' : 'GBA'}</option>)}
+                          </select>
+                        </label>
+                      </div>
 
                       <div style={{ height: 1, background: 'var(--cth-ink-300)' }} />
 

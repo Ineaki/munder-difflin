@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { floorPowerPreference, recordFloorRenderer } from '../graphicsProbe';
 import { Application, Container, Graphics, Ticker, Texture } from 'pixi.js';
@@ -17,9 +17,8 @@ import { waitsOnHuman } from '@shared/humanAsk';
 import { pickSoloLine, pickExchange, type BreakSpot } from './cafeteriaLines';
 import { colors } from '@/design/tokens';
 import { FloorEdge } from './FloorEdge';
-import { fitRect, OFFICE_FLOOR } from './framing';
-import { resolveThemeMap, themeTilesetUrls } from './themeLoader';
-import { OFFICE_THEME } from './themeRegistry';
+import { fitRect } from './framing';
+import { loadTheme, resolveThemeMap, themeTilesetUrls } from './themeLoader';
 import {
   installContextLossRecovery, planInitFailure, DEFAULT_MAX_INIT_RETRIES
 } from './glRecovery';
@@ -184,6 +183,8 @@ function firstWords(prompt: string | undefined, maxWords = 6, maxChars = 42): st
 /** The office floor: the default office, drawn with Pixi inside the shared edge. */
 export function OfficeFloor() {
   const { t, i18n } = useTranslation();
+  const officeTheme = useStore((s) => s.officeTheme);
+  const theme = useMemo(() => loadTheme(officeTheme), [officeTheme]);
   const activity = (a: Agent, fallback = ''): string => liveActivity(a, fallback, t);
   const hostRef = useRef<HTMLDivElement | null>(null);
   // Inside the shared edge (FloorEdge.tsx) the canvas is only as big as the office's floor
@@ -299,7 +300,6 @@ export function OfficeFloor() {
     const MAX_ENVELOPES = 16;
 
     const init = async () => {
-      const theme = OFFICE_THEME;
       await app.init({
         background: theme.palette.background,
         antialias: false,
@@ -1973,12 +1973,12 @@ export function OfficeFloor() {
       try { Ticker.system.start(); } catch { /* noop */ }
       while (host.firstChild) host.removeChild(host.firstChild);
     };
-  }, [glGeneration, i18n.language]);
+  }, [glGeneration, i18n.language, officeTheme]);
 
   return (
-    <FloorEdge fill={hex(colors.ink[900])}>
+    <FloorEdge fill={hex(theme.palette.background)}>
       {(inner) => {
-        const r = fitRect(inner.w, inner.h, OFFICE_FLOOR.w, OFFICE_FLOOR.h);
+        const r = fitRect(inner.w, inner.h, theme.art.w, theme.art.h);
         return <div ref={hostRef} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, overflow: 'hidden', imageRendering: 'pixelated' }} />;
       }}
     </FloorEdge>

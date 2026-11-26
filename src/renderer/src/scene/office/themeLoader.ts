@@ -3,7 +3,7 @@
 // inline metadata.
 
 import type { TiledMap } from './TiledMapRenderer';
-import type { ThemeConfig } from './themeRegistry';
+import { getTheme, OFFICE_THEME, type ThemeConfig } from './themeRegistry';
 
 /** Parse a theme's raw Tiled JSON and patch its tileset array.
  *  `embedded` atlases keep the map's own inline metadata; the rest are replaced
@@ -26,4 +26,36 @@ export function resolveThemeMap(theme: ThemeConfig): TiledMap {
  *  tileset order (so texture[i] lines up with tilesets[i]). */
 export function themeTilesetUrls(theme: ThemeConfig): string[] {
   return theme.tilesets.map((t) => t.url);
+}
+
+export function isThemeRenderable(theme: ThemeConfig): boolean {
+  try {
+    const map = resolveThemeMap(theme);
+    if (map.width < 8 || map.height < 8 || map.tilewidth !== 16 || map.tileheight !== 16) return false;
+    if (map.tilesets.length !== theme.tilesets.length || !map.tilesets.length) return false;
+    for (let i = 0; i < map.tilesets.length; i++) {
+      const ts = map.tilesets[i];
+      const atlas = ts as typeof ts & { imagewidth?: number; imageheight?: number };
+      if (!theme.tilesets[i].url || !ts || !Number.isInteger(ts.firstgid) || ts.firstgid < 1 ||
+          !ts.columns || !ts.tilecount || ts.tilewidth !== 16 || ts.tileheight !== 16 ||
+          !atlas.imagewidth || !atlas.imageheight || atlas.imagewidth !== ts.columns * 16 ||
+          atlas.imageheight < Math.ceil(ts.tilecount / ts.columns) * 16 ||
+          (i > 0 && ts.firstgid <= map.tilesets[i - 1].firstgid)) return false;
+    }
+    for (const name of ['floor', 'walls', 'furniture-below', 'furniture-above', 'collision']) {
+      const layer = map.layers.find((l) => l.name === name && l.type === 'tilelayer');
+      if (layer?.data?.length !== map.width * map.height) return false;
+    }
+    const spawns = map.layers.find((l) => l.name === 'spawn-points' && l.type === 'objectgroup')?.objects ?? [];
+    const names = new Set(spawns.map((o) => o.name));
+    if (!['entrance', ...theme.primarySeatNames, ...theme.cafeSeatNames, ...theme.cafeStands.map(([name]) => name)].every((n) => names.has(n))) return false;
+    if (spawns.some((p) => p.x < 0 || p.y < 0 || p.x >= map.width * 16 || p.y >= map.height * 16)) return false;
+    const zones = map.layers.find((l) => l.name === 'zones' && l.type === 'objectgroup')?.objects ?? [];
+    return ['boardroom', 'cafeteria'].every((n) => zones.some((z) => z.name === n && z.width && z.height));
+  } catch { return false; }
+}
+
+export function loadTheme(id: unknown): ThemeConfig {
+  const theme = getTheme(id);
+  return isThemeRenderable(theme) ? theme : OFFICE_THEME;
 }

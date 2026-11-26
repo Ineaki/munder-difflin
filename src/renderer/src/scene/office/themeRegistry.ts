@@ -21,6 +21,8 @@ import a5FloorsWallsUrl from '@/assets/tilesets/a5-office-floors-walls.png?url';
 import interiorsUrl from '@/assets/tilesets/interiors.png?url';
 // .tmj is Tiled JSON; imported as raw text and parsed by the loader.
 import officeMapRaw from '@/assets/maps/office.tmj?raw';
+import gbaMapRaw from '@/assets/gba/gba.tmj?raw';
+import gbaAtlasUrl from '@/assets/gba/gba-atlas.png?url';
 import { OFFICE_FLOOR } from './framing';
 
 export interface Tile { x: number; y: number; }
@@ -124,6 +126,8 @@ export interface ThemeConfig {
   art: Readonly<{ x: number; y: number; w: number; h: number }>;
 }
 
+export type ThemeId = 'office' | 'gba';
+
 /** The office. */
 export const OFFICE_THEME: ThemeConfig = {
   mapRaw: officeMapRaw,
@@ -199,3 +203,42 @@ export const OFFICE_THEME: ThemeConfig = {
     defaultCharacter: DEFAULT_CHARACTER,
   },
 };
+
+const gbaSeats = [
+  'desk-ceo', 'pc-1', 'pc-2', 'pc-3', 'pc-4', 'pc-5', 'pc-6',
+  'desk-chief-architect', 'desk-product-manager', 'desk-team-lead',
+  'desk-backend-engineer', 'desk-ui-ux-expert', 'desk-data-engineer',
+  'desk-project-manager', 'desk-market-researcher', 'desk-agent-organizer',
+];
+
+export const GBA_THEME: ThemeConfig = {
+  mapRaw: gbaMapRaw,
+  tilesets: [{ url: gbaAtlasUrl, embedded: true }],
+  primarySeatNames: gbaSeats,
+  cafeSeatNames: ['cafe-seat-1', 'cafe-seat-2', 'cafe-seat-3', 'cafe-seat-4'],
+  cafeStands: [['cafe-stand-coffee', 'coffee'], ['cafe-stand-vending', 'vending']],
+  coffee: {
+    trayTile: { x: 28, y: 16 }, trayStand: { x: 28, y: 17 },
+    machineStand: { x: 29, y: 17 }, sinkTile: { x: 30, y: 16 },
+    sinkStand: { x: 30, y: 17 }, maxCups: 4,
+  },
+  anchors: { calendar: { x: 1, y: 6 }, boards: { x: 17, y: 5 }, clock: { x: 3, y: 1 } },
+  errandSpots: [
+    { kind: 'water', stand: { x: 30, y: 18 }, facing: 'left', fx: { x: 29, y: 18 }, duration: 4.5 },
+    { kind: 'shelf', stand: { x: 30, y: 17 }, facing: 'right', fx: { x: 31, y: 16 }, duration: 4 },
+    { kind: 'window', stand: { x: 12, y: 2 }, facing: 'up', fx: { x: 12, y: 1 }, duration: 5 },
+  ],
+  monitor: { offTopLeftGid: 1005, onGids: [[1006, 0, 0]] },
+  palette: { background: 0x1f2e44, noteColors: { todo: 0xe8ba69, doing: 0x6f969d, blocked: 0xa4695b, done: 0x7dba8d } },
+  cast: {
+    byName: CAST_BY_NAME as Record<string, CastMember>,
+    getFrames: (name: string) => getCastFrames(name as OfficeCharacterName, 'gba'),
+    defaultCharacter: DEFAULT_CHARACTER,
+  },
+  art: { x: 16, y: 16, w: 512, h: 320 },
+};
+
+export const THEMES: Record<ThemeId, ThemeConfig> = { office: OFFICE_THEME, gba: GBA_THEME };
+export function getTheme(id: unknown): ThemeConfig {
+  return id === 'gba' ? GBA_THEME : OFFICE_THEME;
+}

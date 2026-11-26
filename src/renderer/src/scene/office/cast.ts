@@ -34,12 +34,20 @@ export type { OfficeCharacterName, CastMember };
 // serving the ones drawn before the edit.
 const frameCache = new Map<string, Texture[][]>();
 
-function bufToTexture(buf: Uint8ClampedArray): Texture {
+function bufToTexture(buf: Uint8ClampedArray, gba = false): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = SCENE_W; canvas.height = SCENE_H;
   const ctx = canvas.getContext('2d')!;
   const img = ctx.createImageData(SCENE_W, SCENE_H);
   img.data.set(buf);
+  if (gba) {
+    for (let i = 0; i < img.data.length; i += 4) {
+      if (!img.data[i + 3]) continue;
+      // Five channels per primary mimic a small handheld palette while keeping
+      // each saved recipe's hair, skin and clothes recognizable.
+      for (let c = 0; c < 3; c++) img.data[i + c] = Math.min(255, Math.round(img.data[i + c] / 32) * 32);
+    }
+  }
   ctx.putImageData(img, 0, 0);
   const tex = Texture.from(canvas);
   tex.source.scaleMode = 'nearest';
@@ -53,16 +61,16 @@ function bufToTexture(buf: Uint8ClampedArray): Texture {
  * and a back view (up — agents seated facing their desk show their back). The
  * three walk frames are stand / step-left / step-right.
  */
-export async function getCastFrames(name: OfficeCharacterName): Promise<Texture[][]> {
+export async function getCastFrames(name: OfficeCharacterName, style: 'office' | 'gba' = 'office'): Promise<Texture[][]> {
   // The costume is part of the key: turning the season off or on hands out
   // fresh textures instead of the ones drawn for the other look.
   const recipe = resolveRecipe(name);
-  const key = `${name}|${recipeKey(recipe)}|${costumeOf(recipe) ?? ''}`;
+  const key = `${style}|${name}|${recipeKey(recipe)}|${costumeOf(recipe) ?? ''}`;
   const cached = frameCache.get(key);
   if (cached) return cached;
   const { front, back } = sceneFrameBufs(name);
   const toRow = (bufs: Uint8ClampedArray[]): Texture[] => {
-    const [stand, stepL, stepR] = bufs.map(bufToTexture);
+    const [stand, stepL, stepR] = bufs.map((buf) => bufToTexture(buf, style === 'gba'));
     return [stand, stepL, stepR, stand, stand, stand, stand];
   };
   const frontRow = toRow(front);
