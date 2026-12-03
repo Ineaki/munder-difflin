@@ -164,7 +164,7 @@ const KEY_JSON = JSON.stringify({ sk: Buffer.from('ciphertext-stand-in').toStrin
  * A throwaway data folder holding one of every case. Nothing outside this temp
  * directory is touched, and no real key is written — `sk` is a stand-in string.
  */
-function makeDataDir() {
+function makeDataDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-key-guard-'));
   fs.mkdirSync(path.join(dir, 'one-down'));
   fs.mkdirSync(path.join(dir, 'one-down', 'two-down'), { recursive: true });
@@ -182,13 +182,23 @@ function makeDataDir() {
   // Skipped: the right shape but over 64 KB, so it is never read.
   fs.writeFileSync(path.join(dir, 'huge.json'), JSON.stringify({ sk: 'k', pad: 'p'.repeat(64 * 1024) }));
   // Skipped: a link is not followed, even to a real key file.
-  fs.symlinkSync(path.join(dir, 'top.json'), path.join(dir, 'link.json'));
+  try {
+    fs.symlinkSync(path.join(dir, 'top.json'), path.join(dir, 'link.json'));
+  } catch (error) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (process.platform === 'win32' && ['EPERM', 'ENOTSUP'].includes(error.code)) {
+      t.skip('Windows cannot create file symlinks without the required privilege');
+      return null;
+    }
+    throw error;
+  }
 
   return dir;
 }
 
-test('appKeyFilesIn: lists the key files by shape and skips the rest', () => {
-  const dir = makeDataDir();
+test('appKeyFilesIn: lists the key files by shape and skips the rest', (t) => {
+  const dir = makeDataDir(t);
+  if (!dir) return;
   const found = appKeyFilesIn(dir).sort();
   assert.deepEqual(found, [path.join(dir, 'one-down', 'nested.json'), path.join(dir, 'top.json')].sort());
   fs.rmSync(dir, { recursive: true, force: true });

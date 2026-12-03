@@ -236,6 +236,8 @@ export type SidebarTab = 'terminal' | 'history' | 'messages' | 'traces' | 'git';
 export type GodStatus = 'booting' | 'ready' | 'failed';
 
 interface State {
+  officeTheme: 'office' | 'gba';
+  setOfficeTheme: (theme: 'office' | 'gba') => void;
   agents: Agent[];
   /** Agents whose terminal was closed — retained + flagged, kept off the active
    *  roster/floor. The hive registry retains them durably; this mirrors them for
@@ -503,6 +505,11 @@ const fileRoster = (() => {
  *  store is built at module load, so an async answer would arrive too late. */
 const currentHome = (() => {
   try { return window.cth?.harnessHomeSync?.() ?? null; } catch { return null; }
+})();
+const officeThemeKey = `cth.officeTheme.${encodeURIComponent(currentHome ?? 'default')}`;
+const initialOfficeTheme = (() => {
+  try { return window.localStorage.getItem(officeThemeKey) === 'office' ? 'office' as const : 'gba' as const; }
+  catch { return 'gba' as const; }
 })();
 const storedHome = (() => {
   try { return window.localStorage.getItem(LS_ROSTER_HOME); } catch { return null; }
@@ -874,6 +881,11 @@ function projectHolding(file: string, root: string | null): string | null {
 
 
 export const useStore = create<State>((set, get) => ({
+  officeTheme: initialOfficeTheme,
+  setOfficeTheme: (theme) => {
+    try { window.localStorage.setItem(officeThemeKey, theme); } catch { /* preference remains live */ }
+    set({ officeTheme: theme });
+  },
   agents: initialAgents,
   archivedAgents: initialArchivedAgents,
   restorableAgents: initialRestorableAgents,
