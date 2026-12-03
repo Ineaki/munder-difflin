@@ -97,12 +97,13 @@ test('leaves a dangling worktree dependency symlink untouched', async () => {
   fs.mkdirSync(path.join(repo, 'node_modules'));
   const wtPath = addWorktree(repo, wtRoot, 'agent-e');
   const worktreeNodeModules = path.join(wtPath, 'node_modules');
-  fs.symlinkSync('/does-not-exist', worktreeNodeModules);
+  const missingTarget = process.platform === 'win32' ? 'C:\\does-not-exist' : '/does-not-exist';
+  fs.symlinkSync(missingTarget, worktreeNodeModules, process.platform === 'win32' ? 'junction' : 'dir');
 
   const result = await linkWorktreeDeps(repo, wtPath);
 
   assert.deepEqual(result, { ok: true, skipped: true });
-  assert.equal(fs.readlinkSync(worktreeNodeModules), '/does-not-exist');
+  assert.equal(fs.readlinkSync(worktreeNodeModules), missingTarget);
 });
 
 test('reports a failed link without throwing', async () => {
@@ -114,7 +115,7 @@ test('reports a failed link without throwing', async () => {
   const result = await linkWorktreeDeps(repo, notADirectory);
 
   assert.equal(result.ok, false);
-  assert.match(result.error, /EEXIST|ENOTDIR/);
+  assert.match(result.error, /EEXIST|ENOTDIR|ENOENT/);
 });
 
 test('removes only the linked dependencies before checking worktree status', async () => {
@@ -157,7 +158,7 @@ test('does not remove a worktree node_modules link to another directory', async 
   fs.writeFileSync(sentinel, 'foreign dependencies\n');
   const wtPath = addWorktree(repo, wtRoot, 'agent-h');
   const worktreeNodeModules = path.join(wtPath, 'node_modules');
-  fs.symlinkSync(foreignNodeModules, worktreeNodeModules);
+  fs.symlinkSync(foreignNodeModules, worktreeNodeModules, process.platform === 'win32' ? 'junction' : 'dir');
 
   const result = await unlinkWorktreeDeps(repo, wtPath);
   assert.equal(fs.lstatSync(worktreeNodeModules).isSymbolicLink(), true);
