@@ -22,7 +22,7 @@ import { loadTheme, resolveThemeMap, themeTilesetUrls } from './themeLoader';
 import {
   installContextLossRecovery, planInitFailure, DEFAULT_MAX_INIT_RETRIES
 } from './glRecovery';
-import type { Tile, Facing, ErrandKind, ErrandSpot } from './themeRegistry';
+import { GBA_THEME, type Tile, type Facing, type ErrandKind, type ErrandSpot } from './themeRegistry';
 import { currentSeason, subscribeSeason } from '@/design/season';
 import { planHalloween } from './seasonPlan';
 import { SeasonDecor } from './SeasonDecor';
@@ -1479,7 +1479,9 @@ export function OfficeFloor() {
           frames,
           seatTile,
           seatDirection: facingForSeat(seatTile),
-          spawnTile: agent.isGod ? seatTile : entrance, // captain starts at the reserved chair; others walk in
+          // GBA's compact floor parks new agents at their distinct assigned seats;
+          // spawning every idle worker at the single entrance stacks their sprites.
+          spawnTile: agent.isGod || theme === GBA_THEME ? seatTile : entrance,
           glowColor: colors.accent[agent.accent] ?? hexToNumber(member.shirt),
           onClick: (id) => useStore.getState().select(id),
           bubbleArea: theme.art,
