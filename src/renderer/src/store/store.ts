@@ -508,8 +508,8 @@ const currentHome = (() => {
 })();
 const officeThemeKey = `cth.officeTheme.${encodeURIComponent(currentHome ?? 'default')}`;
 const initialOfficeTheme = (() => {
-  try { return window.localStorage.getItem(officeThemeKey) === 'gba' ? 'gba' as const : 'office' as const; }
-  catch { return 'office' as const; }
+  try { return window.localStorage.getItem(officeThemeKey) === 'office' ? 'office' as const : 'gba' as const; }
+  catch { return 'gba' as const; }
 })();
 const storedHome = (() => {
   try { return window.localStorage.getItem(LS_ROSTER_HOME); } catch { return null; }
