@@ -1,16 +1,15 @@
 // The Office cast — roster metadata + sprite frames.
 //
-// Both the static portraits (cards / picker) and the in-scene walking sprites are
-// fully custom-drawn from the same per-character recipes in portraitArt.ts:
-// the scene sprite reuses the portrait's exact head/face/clothing and adds legs,
-// so an agent on the office floor looks identical to its card. The LimeZu base
-// sheets are no longer used for the cast. See assets/ATTRIBUTION.md.
+// Portraits and office-theme sprites use the recipes in portraitArt.ts.
+// The GBA theme uses Corey Archer's CC0 sheet for mapped built-ins and falls
+// back to the recipes for other characters or if the sheet cannot be loaded.
 //
 // A `custom:<id>` or `preset:<n>` character goes through the same path: the
 // painter resolves the name to a recipe, so the floor never has to know which
 // kind of character it is drawing.
 
 import { Texture } from 'pixi.js';
+import gbaSpriteSheetUrl from '../../assets/gba/SpriteSheet.png';
 import { recipeKey } from '@shared/avatars';
 import { paintPortrait, resolveRecipe, sceneFrameBufs, costumeOf, SCENE_W, SCENE_H } from './portraitArt';
 
@@ -33,6 +32,40 @@ export type { OfficeCharacterName, CastMember };
 // so the next getCastFrames for that name builds fresh textures instead of
 // serving the ones drawn before the edit.
 const frameCache = new Map<string, Texture[][]>();
+const gbaRows: Partial<Record<OfficeCharacterName, number>> = {
+  michael: 0, jim: 1, pam: 2, dwight: 3, kelly: 4
+};
+let gbaSheetPromise: Promise<HTMLImageElement | null> | undefined;
+
+function gbaSheet(): Promise<HTMLImageElement | null> {
+  if (!gbaSheetPromise) gbaSheetPromise = new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image.width >= 152 && image.height >= 100 ? image : null);
+    image.onerror = () => resolve(null);
+    image.src = gbaSpriteSheetUrl;
+  });
+  return gbaSheetPromise;
+}
+
+function gbaFrames(sheet: HTMLImageElement, row: number): Texture[][] | null {
+  if (row * 20 + 20 > sheet.height) return null;
+  const frame = (column: number): Texture => {
+    const canvas = document.createElement('canvas');
+    canvas.width = SCENE_W; canvas.height = SCENE_H;
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sheet, column * 19, row * 20, 19, 20, 0, 0, SCENE_W, SCENE_H);
+    const texture = Texture.from(canvas);
+    texture.source.scaleMode = 'nearest';
+    return texture;
+  };
+  // The sheet has eight columns per variant: three front, three back, two side.
+  const down = [frame(0), frame(1), frame(2)];
+  const up = [frame(3), frame(4), frame(5)];
+  const right = [frame(6), frame(7)];
+  const fill = (walk: Texture[]): Texture[] => [walk[0], walk[1], walk[2] ?? walk[0], walk[0], walk[0], walk[0], walk[0]];
+  return [fill(down), fill(up), fill([right[0], right[1], right[0]])];
+}
 
 function bufToTexture(buf: Uint8ClampedArray, gba = false): Texture {
   const canvas = document.createElement('canvas');
@@ -68,6 +101,19 @@ export async function getCastFrames(name: OfficeCharacterName, style: 'office' |
   const key = `${style}|${name}|${recipeKey(recipe)}|${costumeOf(recipe) ?? ''}`;
   const cached = frameCache.get(key);
   if (cached) return cached;
+  if (style === 'gba') {
+    const row = gbaRows[name];
+    if (row !== undefined) {
+      const sheet = await gbaSheet();
+      if (sheet) {
+        const frames = gbaFrames(sheet, row);
+        if (frames) {
+          frameCache.set(key, frames);
+          return frames;
+        }
+      }
+    }
+  }
   const { front, back } = sceneFrameBufs(name);
   const toRow = (bufs: Uint8ClampedArray[]): Texture[] => {
     const [stand, stepL, stepR] = bufs.map((buf) => bufToTexture(buf, style === 'gba'));
